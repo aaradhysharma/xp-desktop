@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Windows XP</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/xp.css">
+</head>
+<body>
+  <!-- Boot screen -->
+  <div id="boot-screen" aria-label="Windows XP boot screen" role="dialog">
+    <div class="boot-center">
+      <div class="boot-logo">
+        <div class="boot-flag" aria-hidden="true">
+          <span class="bf bf-red"></span><span class="bf bf-green"></span>
+          <span class="bf bf-blue"></span><span class="bf bf-yellow"></span>
+        </div>
+        <div class="boot-wordmark">
+          <div class="boot-ms">Microsoft<sup class="boot-reg">&reg;</sup></div>
+          <div class="boot-win">Windows<sup class="boot-xp">XP</sup></div>
+          <div class="boot-edition">Professional</div>
+        </div>
+      </div>
+      <div class="boot-bar" aria-hidden="true">
+        <div class="boot-bar-inner">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+    <div class="boot-corner boot-corner-left">Microsoft</div>
+    <div class="boot-corner boot-corner-right">Copyright &copy; Microsoft Corporation</div>
+    <div class="boot-hint">Click or press any key to continue</div>
+  </div>
+
+  <!-- Desktop -->
+  <div id="desktop" class="desktop" tabindex="-1">
+    <div class="desktop-icons" id="desktop-icons">
+      <button class="desktop-icon" data-icon="mycomputer" tabindex="0">
+        <span class="icon-img" id="icon-mycomputer"></span>
+        <span class="icon-label">My Computer</span>
+      </button>
+      <button class="desktop-icon" data-icon="mydocuments" tabindex="0">
+        <span class="icon-img" id="icon-mydocuments"></span>
+        <span class="icon-label">My Documents</span>
+      </button>
+      <button class="desktop-icon" data-icon="recyclebin" tabindex="0">
+        <span class="icon-img" id="icon-recyclebin"></span>
+        <span class="icon-label">Recycle Bin</span>
+      </button>
+      <button class="desktop-icon" data-icon="ie" tabindex="0">
+        <span class="icon-img" id="icon-ie"></span>
+        <span class="icon-label">Internet Explorer</span>
+      </button>
+      <button class="desktop-icon" data-icon="pinball" tabindex="0">
+        <span class="icon-img" id="icon-pinball"></span>
+        <span class="icon-label">3D Pinball</span>
+      </button>
+    </div>
+
+    <div id="windows-layer"></div>
+  </div>
+
+  <!-- Start Menu -->
+  <div id="start-menu" class="start-menu" aria-hidden="true">
+    <div class="start-menu-header">
+      <div class="start-user-icon" id="start-user-icon"></div>
+      <div class="start-user-name">Player</div>
+    </div>
+    <div class="start-menu-body">
+      <div class="start-menu-left">
+        <button class="start-item" data-action="open-ie">
+          <span class="start-item-icon" id="sm-ie"></span>
+          <span class="start-item-text">
+            <span class="start-item-title">Internet Explorer</span>
+            <span class="start-item-sub">Browse the Internet</span>
+          </span>
+        </button>
+        <div class="start-sep"></div>
+        <button class="start-item" data-action="open-pinball">
+          <span class="start-item-icon" id="sm-pinball"></span>
+          <span class="start-item-text">
+            <span class="start-item-title">3D Pinball</span>
+            <span class="start-item-sub">Space Cadet</span>
+          </span>
+        </button>
+        <div class="start-spacer"></div>
+        <div class="start-all-programs-wrap">
+          <button class="start-all-programs" id="all-programs-btn">
+            <span class="all-programs-label">All Programs</span>
+            <span class="all-programs-arrow">&#9654;</span>
+          </button>
+          <div class="all-programs-menu" id="all-programs-menu">
+            <div class="ap-item ap-has-sub" id="ap-games">
+              <span class="ap-icon" id="ap-games-icon"></span>
+              <span class="ap-label">Games</span>
+              <span class="ap-arrow">&#9654;</span>
+              <div class="ap-submenu" id="ap-games-submenu">
+                <button class="ap-item ap-action" data-action="open-pinball">
+                  <span class="ap-icon" id="ap-pinball-icon"></span>
+                  <span class="ap-label">3D Pinball for Windows - Space Cadet</span>
+                </button>
+                <button class="ap-item ap-action" data-action="open-minesweeper">
+                  <span class="ap-icon" id="ap-mine-icon"></span>
+                  <span class="ap-label">Minesweeper</span>
+                </button>
+              </div>
+            </div>
+            <button class="ap-item ap-action" data-action="open-ie">
+              <span class="ap-icon" id="ap-ie-icon"></span>
+              <span class="ap-label">Internet Explorer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="start-menu-right">
+        <button class="start-item-right" data-action="open-mydocuments">
+          <span class="smr-icon" id="smr-docs"></span>
+          <span class="smr-label">My Documents</span>
+        </button>
+        <button class="start-item-right" data-action="open-mycomputer">
+          <span class="smr-icon" id="smr-comp"></span>
+          <span class="smr-label">My Computer</span>
+        </button>
+        <div class="start-sep start-sep-right"></div>
+        <button class="start-item-right" data-action="open-controlpanel">
+          <span class="smr-icon" id="smr-cp"></span>
+          <span class="smr-label">Control Panel</span>
+        </button>
+      </div>
+    </div>
+    <div class="start-menu-footer">
+      <button class="start-footer-btn" data-action="logoff">
+        <span class="footer-btn-icon logoff-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><defs><linearGradient id="logoffG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f6c46a"/><stop offset="100%" stop-color="#d8841a"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#logoffG)" stroke="#b86a10" stroke-width="1"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <span>Log Off</span>
+      </button>
+      <button class="start-footer-btn" data-action="shutdown">
+        <span class="footer-btn-icon shutdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><defs><linearGradient id="shutG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e87a6a"/><stop offset="100%" stop-color="#c43a2a"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#shutG)" stroke="#a02a1a" stroke-width="1"/><path d="M12 7v5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 9.5a4 4 0 106 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span>Turn Off Computer</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Taskbar -->
+  <div id="taskbar" class="taskbar">
+    <button id="start-button" class="start-button" aria-haspopup="true" aria-expanded="false">
+      <span class="start-logo" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="10" cy="10" r="9" fill="#1a5fb4" opacity="0.25"/>
+          <path d="M2 4.5 L9.2 3.3 L9.2 9.4 L2 9.8 Z" fill="#f25022"/>
+          <path d="M10.2 3.1 L18 1.8 L18 9.2 L10.2 9.4 Z" fill="#7fba00"/>
+          <path d="M2 10.6 L9.2 10.8 L9.2 17 L2 15.8 Z" fill="#00a4ef"/>
+          <path d="M10.2 10.8 L18 11 L18 18.2 L10.2 17 Z" fill="#ffb900"/>
+        </svg>
+      </span>
+      <span class="start-text">start</span>
+    </button>
+    <div class="taskbar-quicklaunch" aria-hidden="true">
+      <div class="ql-sep"></div>
+    </div>
+    <div id="taskbar-tasks" class="taskbar-tasks"></div>
+    <div class="taskbar-tray">
+      <div class="tray-icons" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="14" height="14" class="tray-icon"><path d="M2 6h2l2 3 4-6 2 3h2" fill="none" stroke="#cfe8ff" stroke-width="1.2"/><path d="M3 11h10" stroke="#7fd27f" stroke-width="1.5"/></svg>
+        <svg viewBox="0 0 16 16" width="14" height="14" class="tray-icon"><path d="M3 4h10v6H9l-2 2v-2H3z" fill="#eaf6ff" stroke="#7aa7d8" stroke-width="0.8"/><path d="M8 3v1M5 4l.7.7M11 4l-.7.7" stroke="#5a8fc8" stroke-width="0.8"/></svg>
+      </div>
+      <div id="tray-clock" class="tray-clock">12:00 PM</div>
+    </div>
+  </div>
+
+  <script src="js/desktop.js"></script>
+</body>
+</html>

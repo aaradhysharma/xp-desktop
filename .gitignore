@@ -1,0 +1,9 @@
+node_modules/
+.vercel/
+*.log
+.DS_Store
+Thumbs.db
+
+vendor/alula/
+vendor/upstream/
+OPENCODE_*.md

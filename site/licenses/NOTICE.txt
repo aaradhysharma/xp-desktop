@@ -1,0 +1,26 @@
+NOTICE - 3D Pinball for Windows - Space Cadet (web port)
+
+This site bundles the Emscripten/web build of SpaceCadetPinball, a reverse-engineered
+decompilation of "3D Pinball for Windows - Space Cadet".
+
+Upstream projects (MIT License):
+- k4zmu2a/SpaceCadetPinball (original decompilation)
+  https://github.com/k4zmu2a/SpaceCadetPinball
+- alula/SpaceCadetPinball (Emscripten/web port, commit 0bc12d3 used for this build)
+  https://github.com/alula/SpaceCadetPinball
+
+The source code for these projects is licensed under the MIT License. See:
+- SpaceCadetPinball-k4zmu2a-LICENSE
+- SpaceCadetPinball-alula-LICENSE
+
+Game data / assets:
+The packaged game data files (PINBALL.DAT, sounds, music, and related assets contained in
+SpaceCadetPinball.data) originate from the original "3D Pinball for Windows - Space Cadet"
+game. They are not covered by the MIT license of the decompilation source code and remain
+the property of their respective rights holders. They are included here as part of the
+historical preservation/decompilation project; ensure you have the appropriate rights before
+redistributing.
+
+This desktop website (HTML/CSS/JS, Bliss-style wallpaper recreation) was created for this
+project. The Bliss-style wallpaper is an original SVG recreation and is NOT the Microsoft
+copyrighted "Bliss" photograph.
