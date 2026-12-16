@@ -46,6 +46,7 @@ html, body {
 #ms-touchbar {
   display: none;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -68,7 +69,8 @@ body.touch #ms-touchbar { display: flex; }
   box-shadow: inset 1px 1px 2px rgba(0,0,0,0.4);
 }
 #ms-touchbar img { width: 16px; height: 16px; image-rendering: pixelated; }
-#ms-touchhint { font-size: 12px; opacity: 0.95; white-space: nowrap; overflow: hidden; }
+#ms-touchhint { font-size: 12px; opacity: 0.95; white-space: normal; line-height: 1.25; flex: 1 1 100%; }
+#ms-touchbar button { white-space: nowrap; flex: 0 0 auto; }
 
 /* drop-down menus */
 .ms-menu {

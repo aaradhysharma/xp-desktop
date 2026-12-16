@@ -270,6 +270,7 @@
       onClose: opts.onClose || null,
       onFocus: opts.onFocus || null,
       isPinball: !!opts.isPinball,
+      zoomable: !!opts.zoomable,
       z: ++state.zCounter
     };
     state.windows.push(w);
@@ -307,6 +308,7 @@
           <button class="win-btn win-btn-max" aria-label="Maximize" title="Maximize">
             <svg viewBox="0 0 13 13"><rect x="2" y="2" width="9" height="9" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="2" y="2" width="9" height="2.5" fill="#fff"/></svg>
           </button>
+          <button class="win-btn win-btn-zoom" type="button" aria-label="Make fullscreen" title="Make fullscreen"><span class="win-btn-zoom-text">Fullscreen</span></button>
           <button class="win-btn win-btn-close" aria-label="Close" title="Close">
             <svg viewBox="0 0 13 13"><path d="M2.5 2.5 L10.5 10.5 M10.5 2.5 L2.5 10.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
           </button>
@@ -321,20 +323,24 @@
     `;
 
     windowsLayer.appendChild(el);
+    if (w.zoomable) el.classList.add('zoomable');
+    updateZoomButton(w);
 
     // Titlebar actions
     const titlebar = el.querySelector('.win-titlebar');
     el.querySelector('.win-btn-min').addEventListener('click', (e) => { e.stopPropagation(); minimizeWindow(id); });
     el.querySelector('.win-btn-max').addEventListener('click', (e) => { e.stopPropagation(); if (w.noMaximize) return; toggleMaximize(id); });
+    el.querySelector('.win-btn-zoom').addEventListener('click', (e) => { e.stopPropagation(); toggleMaximize(id); });
     el.querySelector('.win-btn-close').addEventListener('click', (e) => { e.stopPropagation(); closeWindow(id); });
     titlebar.addEventListener('dblclick', (e) => {
       if (e.target.closest('.win-controls')) return;
-      if (w.noMaximize && !(w.isMinesweeper && isTouchLayout())) return;
+      if (w.noMaximize) return;
       toggleMaximize(id);
     });
 
-    // Focus on mousedown
+    // Focus on mouse/touch press
     el.addEventListener('mousedown', () => bringToFront(id));
+    el.addEventListener('pointerdown', () => bringToFront(id));
 
     setupDrag(el, id, titlebar);
     if (w.resizable) setupResize(el, id);
@@ -394,6 +400,43 @@
     bringToFront(id);
   }
 
+  function updateZoomButton(w) {
+    const el = getWindowEl(w.id);
+    const btn = el && el.querySelector('.win-btn-zoom');
+    if (!btn) return;
+    const label = w.maximized ? 'Restore' : 'Fullscreen';
+    const tip = w.maximized ? 'Restore window size' : 'Make window fullscreen';
+    const text = btn.querySelector('.win-btn-zoom-text');
+    if (text) text.textContent = label;
+    btn.setAttribute('aria-label', tip);
+    btn.title = tip;
+    btn.classList.toggle('is-full', !!w.maximized);
+  }
+
+  // A restored game window must fit a phone screen: the old native window sizes
+  // (or the 600x440 pinball table) hang off a 390px display. Keep the restored
+  // geometry ready so leaving fullscreen always lands somewhere usable.
+  function fitGameWindow(w) {
+    const el = getWindowEl(w.id);
+    if (!w || !el) return;
+    const bounds = desktop.getBoundingClientRect();
+    if (w.isMinesweeper) {
+      const cw = Math.max(168, Math.min(320, bounds.width - 24));
+      const ch = Math.max(211, Math.min(430, bounds.height - 130));
+      setWindowContentSize(w.id, cw, ch);
+    } else {
+      w.width = Math.max(w.minWidth, Math.min(360, bounds.width - 24));
+      w.height = Math.max(w.minHeight, Math.min(560, bounds.height - 60));
+      el.style.width = w.width + 'px';
+      el.style.height = w.height + 'px';
+    }
+    w.x = Math.max(0, Math.floor((bounds.width - w.width) / 2));
+    w.y = Math.max(0, Math.floor((bounds.height - w.height) / 2));
+    el.style.left = w.x + 'px';
+    el.style.top = w.y + 'px';
+    if (w.onResize) w.onResize();
+  }
+
   function toggleMaximize(id) {
     const w = getWindow(id);
     const el = getWindowEl(id);
@@ -418,6 +461,7 @@
       el.classList.remove('maximized');
       w.maximized = false;
     }
+    updateZoomButton(w);
     if (w.onResize) w.onResize();
     bringToFront(id);
   }
@@ -481,59 +525,71 @@
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  // ---------- Drag ----------
+  // ---------- Drag (mouse, pen and finger) ----------
   function setupDrag(el, id, handle) {
-    handle.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target.closest('.win-controls')) return;
       const w = getWindow(id);
       if (!w || w.maximized) return;
       bringToFront(id);
+      const pointerId = e.pointerId;
       const startX = e.clientX;
       const startY = e.clientY;
       const origX = w.x;
       const origY = w.y;
-      let moved = false;
 
       function onMove(ev) {
+        if (ev.pointerId !== pointerId) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
         const bounds = desktop.getBoundingClientRect();
         let nx = origX + dx;
         let ny = origY + dy;
-        // constrain: keep at least 80px visible horizontally and titlebar on screen
-        const maxX = bounds.width - 80;
-        const minX = -(w.width - 80);
-        const maxY = bounds.height - 40;
-        nx = Math.max(minX, Math.min(maxX, nx));
-        ny = Math.max(0, Math.min(maxY, ny));
+        if (isTouchLayout()) {
+          // On a phone the whole restored window, not just part of it, stays visible.
+          nx = Math.max(0, Math.min(bounds.width - w.width, nx));
+          ny = Math.max(0, Math.min(bounds.height - w.height, ny));
+        } else {
+          // Desktop: keep at least 80px visible horizontally and the titlebar on screen.
+          const maxX = bounds.width - 80;
+          const minX = -(w.width - 80);
+          const maxY = bounds.height - 40;
+          nx = Math.max(minX, Math.min(maxX, nx));
+          ny = Math.max(0, Math.min(maxY, ny));
+        }
         w.x = nx; w.y = ny;
         el.style.left = nx + 'px';
         el.style.top = ny + 'px';
       }
-      function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
+      function onUp(ev) {
+        if (ev.pointerId !== pointerId) return;
+        handle.removeEventListener('pointermove', onMove);
+        handle.removeEventListener('pointerup', onUp);
+        handle.removeEventListener('pointercancel', onUp);
+        try { handle.releasePointerCapture(pointerId); } catch (err) {}
         document.body.style.cursor = '';
       }
+      try { handle.setPointerCapture(pointerId); } catch (err) {}
+      handle.addEventListener('pointermove', onMove);
+      handle.addEventListener('pointerup', onUp);
+      handle.addEventListener('pointercancel', onUp);
       document.body.style.cursor = 'move';
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
       e.preventDefault();
     });
   }
 
-  // ---------- Resize ----------
+  // ---------- Resize (mouse, pen and finger) ----------
   function setupResize(el, id) {
     el.querySelectorAll('.resize-handle').forEach(handle => {
-      handle.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         const w = getWindow(id);
         if (!w || w.maximized) return;
         e.stopPropagation();
         e.preventDefault();
         bringToFront(id);
+        const pointerId = e.pointerId;
         const dir = handle.dataset.dir;
         const startX = e.clientX;
         const startY = e.clientY;
@@ -541,6 +597,7 @@
         const bounds = desktop.getBoundingClientRect();
 
         function onMove(ev) {
+          if (ev.pointerId !== pointerId) return;
           let dx = ev.clientX - startX;
           let dy = ev.clientY - startY;
           let nx = orig.x, ny = orig.y, nw = orig.width, nh = orig.height;
@@ -569,14 +626,20 @@
           el.style.height = nh + 'px';
           if (w.onResize) w.onResize();
         }
-        function onUp() {
-          document.removeEventListener('mousemove', onMove);
-          document.removeEventListener('mouseup', onUp);
+        function onUp(ev) {
+          if (ev.pointerId !== pointerId) return;
+          handle.removeEventListener('pointermove', onMove);
+          handle.removeEventListener('pointerup', onUp);
+          handle.removeEventListener('pointercancel', onUp);
+          try { handle.releasePointerCapture(pointerId); } catch (err) {}
           document.body.style.cursor = '';
         }
+        try { handle.setPointerCapture(pointerId); } catch (err) {}
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onUp);
+        handle.addEventListener('pointercancel', onUp);
         document.body.style.cursor = getComputedStyle(handle).cursor;
-        document.addEventListener('mousemove', onMove);
-        document.addEventListener('mouseup', onUp);
+        e.preventDefault();
       });
     });
   }
@@ -745,6 +808,7 @@
       }
       state.minesweeperWindowId = null;
     }
+    const touch = isTouchLayout();
     const win = createWindow({
       title: 'Minesweeper',
       icon: 'minesweeper',
@@ -752,16 +816,22 @@
       height: 272,
       x: 200,
       y: 60,
-      resizable: false,
-      noMargin: true
+      // Original XP has a fixed window; phones get a resizable one so the board
+      // can be shrunk to fit and scaled with the window.
+      resizable: touch,
+      minWidth: touch ? 280 : 260,
+      minHeight: touch ? 260 : 160,
+      noMargin: true,
+      zoomable: true
     });
     state.minesweeperWindowId = win.id;
     const w = getWindow(win.id);
     w.isMinesweeper = true;
     w.noMaximize = true;
-    // Original XP Minesweeper has minimize and close only.
+    // Original XP Minesweeper has minimize and close only on desktop. On a phone
+    // the labelled zoom button in the title bar replaces that disabled caption button.
     const maxBtn = win.el.querySelector('.win-btn-max');
-    if (maxBtn) { maxBtn.disabled = true; maxBtn.classList.add('win-btn-disabled'); maxBtn.title = ''; }
+    if (!touch && maxBtn) { maxBtn.disabled = true; maxBtn.classList.add('win-btn-disabled'); maxBtn.title = ''; }
     win.el.classList.add('minesweeper-window');
 
     const iframe = document.createElement('iframe');
@@ -772,13 +842,9 @@
     iframe.setAttribute('scrolling', 'no');
     win.content.appendChild(iframe);
 
-    const touch = isTouchLayout();
     const applySize = (cw, ch, menu, touchPage) => {
       w.msClient = { cw, ch, menu };
-      if (touch || touchPage) {
-        if (!w.maximized) toggleMaximize(win.id);
-        return;
-      }
+      if (touch || touchPage) return;
       if (w.maximized) return;
       setWindowContentSize(win.id, cw, ch + (menu ? 19 : 0));
       const bounds = desktop.getBoundingClientRect();
@@ -786,10 +852,8 @@
       if (w.y + w.height > bounds.height) { w.y = Math.max(0, bounds.height - w.height); win.el.style.top = w.y + 'px'; }
     };
     w.msApplySize = applySize;
-    applySize(168, 211, true, false);
 
     const post = (msg) => { try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {} };
-    const origMin = null;
     w.onResize = () => post({ type: 'winmine-relayout' });
     w.onClose = () => {
       if (state.minesweeperWindowId === win.id) state.minesweeperWindowId = null;
@@ -807,6 +871,13 @@
       try { iframe.contentWindow.focus(); } catch (e) {}
     });
     w.onFocus = () => { try { iframe.contentWindow.focus(); } catch (e) {} };
+
+    if (touch) {
+      fitGameWindow(w);
+      toggleMaximize(win.id);
+    } else {
+      applySize(168, 211, true, false);
+    }
   }
 
   // Messages from the Minesweeper iframe
@@ -911,10 +982,11 @@
       x: 90,
       y: 30,
       minWidth: 300,
-      minHeight: 200,
+      minHeight: isTouchLayout() ? 280 : 200,
       resizable: true,
       noMargin: true,
-      isPinball: true
+      isPinball: true,
+      zoomable: true
     });
     state.pinballWindowId = win.id;
     const w = getWindow(win.id);
@@ -942,6 +1014,10 @@
       const bounds = desktop.getBoundingClientRect();
       if (w.x + w.width > bounds.width) { w.x = Math.max(0, bounds.width - w.width); win.el.style.left = w.x + 'px'; }
       if (w.y + w.height > bounds.height) { w.y = Math.max(0, bounds.height - w.height); win.el.style.top = w.y + 'px'; }
+      if (isTouchLayout()) {
+        fitGameWindow(w);
+        toggleMaximize(win.id);
+      }
       applyTouchLayout(win.id);
       applyPinballScale(win.id);
     });
@@ -1106,11 +1182,7 @@
     const w = getWindow(id);
     const el = getWindowEl(id);
     if (!w || !el || !w.isPinball) return;
-    const touch = isTouchLayout();
-    el.classList.toggle('pinball-touch-mode', touch);
-    if (touch && !w.maximized && !w.minimized) {
-      toggleMaximize(id);
-    }
+    el.classList.toggle('pinball-touch-mode', isTouchLayout());
   }
 
   function injectPinballStyles(iframe) {
@@ -1474,54 +1546,81 @@
     });
   }
 
-  // ---------- Handle window resize ----------
-  function refitMinesweeperWindows() {
+  // ---------- Handle viewport changes ----------
+  function updateTouchLayoutClass() {
+    const touch = isTouchLayout();
+    document.documentElement.classList.toggle('touch-layout', touch);
+    return touch;
+  }
+
+  function fitMaximizedWindows() {
+    const bounds = desktop.getBoundingClientRect();
     state.windows.forEach(w => {
-      if (!w.isMinesweeper || !w.msClient) return;
-      const touch = isTouchLayout();
-      if (touch && !w.maximized && !w.minimized) toggleMaximize(w.id);
-      if (!touch && w.maximized) toggleMaximize(w.id);
-      if (!touch && !w.maximized) w.msApplySize(w.msClient.cw, w.msClient.ch, w.msClient.menu, false);
-      const f = document.getElementById('minesweeper-iframe-' + w.id);
-      try { f && f.contentWindow.postMessage({ type: 'winmine-relayout' }, '*'); } catch (e) {}
+      if (!w.maximized) return;
+      const el = getWindowEl(w.id);
+      if (!el) return;
+      w.x = 0; w.y = 0;
+      w.width = bounds.width; w.height = bounds.height;
+      el.style.left = '0px'; el.style.top = '0px';
+      el.style.width = bounds.width + 'px';
+      el.style.height = bounds.height + 'px';
+      if (w.onResize) w.onResize();
+    });
+  }
+
+  function clampRestoredWindows() {
+    const bounds = desktop.getBoundingClientRect();
+    const touch = isTouchLayout();
+    state.windows.forEach(w => {
+      if (w.maximized || w.minimized) return;
+      const el = getWindowEl(w.id);
+      if (!el) return;
+      let changed = false;
+      let nx = w.x, ny = w.y;
+      if (touch) {
+        nx = Math.max(0, Math.min(Math.max(0, bounds.width - w.width), nx));
+        ny = Math.max(0, Math.min(Math.max(0, bounds.height - w.height), ny));
+      } else {
+        if (nx + 80 > bounds.width) nx = Math.max(0, bounds.width - 80);
+        if (ny + 40 > bounds.height) ny = Math.max(0, bounds.height - 40);
+      }
+      if (nx !== w.x) { w.x = nx; changed = true; }
+      if (ny !== w.y) { w.y = ny; changed = true; }
+      if (changed) { el.style.left = w.x + 'px'; el.style.top = w.y + 'px'; }
+    });
+  }
+
+  function refitGamesForRotation() {
+    state.windows.forEach(w => {
+      if (w.minimized || w.maximized || !(w.isMinesweeper || w.isPinball)) return;
+      fitGameWindow(w);
     });
   }
 
   function setupGlobalResize() {
-    const onViewportChange = () => {
-      refitMinesweeperWindows();
-      setTimeout(refitMinesweeperWindows, 350);
-      if (!state.pinballWindowId) return;
-      applyTouchLayout(state.pinballWindowId);
-      applyPinballScale(state.pinballWindowId);
-      // Mobile browsers report the new size slightly late after rotation / URL bar changes
-      setTimeout(() => { if (state.pinballWindowId) { applyTouchLayout(state.pinballWindowId); applyPinballScale(state.pinballWindowId); } }, 350);
+    updateTouchLayoutClass();
+    const onViewportChange = (evt) => {
+      updateTouchLayoutClass();
+      if (state.pinballWindowId) applyTouchLayout(state.pinballWindowId);
+      // Never change maximized state here: address-bar and visualViewport changes
+      // must not undo a user's restore.
+      fitMaximizedWindows();
+      clampRestoredWindows();
+      if (evt && evt.type === 'orientationchange') refitGamesForRotation();
+      // Mobile browsers report the new size slightly late after rotation
+      setTimeout(() => {
+        updateTouchLayoutClass();
+        if (state.pinballWindowId) applyTouchLayout(state.pinballWindowId);
+        fitMaximizedWindows();
+        clampRestoredWindows();
+      }, 350);
     };
     window.addEventListener('orientationchange', onViewportChange);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
     window.addEventListener('resize', () => {
-      // Keep maximized windows fitted
-      const bounds = desktop.getBoundingClientRect();
-      state.windows.forEach(w => {
-        if (w.maximized) {
-          const el = getWindowEl(w.id);
-          if (el) {
-            w.width = bounds.width;
-            w.height = bounds.height;
-            el.style.width = bounds.width + 'px';
-            el.style.height = bounds.height + 'px';
-            if (w.onResize) w.onResize();
-          }
-        } else {
-          // keep on screen
-          const el = getWindowEl(w.id);
-          if (!el) return;
-          let changed = false;
-          if (w.x + 80 > bounds.width) { w.x = Math.max(0, bounds.width - 80); changed = true; }
-          if (w.y + 40 > bounds.height) { w.y = Math.max(0, bounds.height - 40); changed = true; }
-          if (changed) { el.style.left = w.x + 'px'; el.style.top = w.y + 'px'; }
-        }
-      });
+      updateTouchLayoutClass();
+      fitMaximizedWindows();
+      clampRestoredWindows();
     });
   }
 

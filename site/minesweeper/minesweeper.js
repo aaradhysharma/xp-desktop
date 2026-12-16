@@ -275,6 +275,48 @@
     touch = null;
   }
 
+  // Board lives in the original winmine array (rgBlk). Locate it by its border
+  // of 16s so a touch tap can tell a revealed number from a covered square.
+  var boardBase = -1;
+  function findBoard() {
+    var heap = M && M.HEAPU8;
+    if (!heap) return -1;
+    if (boardBase >= 0 && heap[boardBase] === 16 && heap[boardBase + 1] === 16 && heap[boardBase + 32] === 16) return boardBase;
+    for (var i = 0; i < heap.length - 32 * 26; i++) {
+      if (heap[i] !== 16 || heap[i + 1] !== 16 || heap[i + 32] !== 16) continue;
+      var w = 0;
+      while (w < 32 && heap[i + w] === 16) w++;
+      if (w < 10 || w > 32) continue;
+      var ht = 0;
+      while (ht < 26 && heap[i + (ht << 5)] === 16) ht++;
+      if (ht < 10 || ht > 26) continue;
+      if (heap[i + 32 + (w - 1)] !== 16) continue;
+      if (heap[i + ((ht - 1) << 5) + (w - 1)] !== 16) continue;
+      boardBase = i;
+      return i;
+    }
+    return -1;
+  }
+  function isRevealedNumber(x, y) {
+    var heap = M && M.HEAPU8;
+    var base = findBoard();
+    if (!heap || base < 0) return false;
+    var cx = (x + 4) >> 4;
+    var cy = (y - 39) >> 4;
+    if (cx < 1 || cy < 1 || cx > 30 || cy > 24) return false;
+    var v = heap[base + (cy << 5) + cx];
+    if ((v & 0x40) === 0) return false;
+    var n = v & 0x1f;
+    return n >= 1 && n <= 8;
+  }
+  function chordAt(x, y) {
+    // Middle click is the original "clear around this square" action.
+    // Posting both buttons back to back does not chord, because the right
+    // button only starts a chord after the left button has been held.
+    btns |= 0x10; send(WM.MDOWN, x, y);
+    btns &= ~0x10; send(WM.MUP, x, y);
+  }
+
   canvas.addEventListener('touchend', function (e) {
     if (!touch) return;
     e.preventDefault();
@@ -290,11 +332,17 @@
       return;
     }
     if (touch.flag) {
-      if (!touch.moved) touchClick('right', p.x, p.y);
+      // Flag mode still flags covered squares. A revealed number cannot be
+      // flagged, so a tap there clears around it, which is what a phone user
+      // expects after planting flags.
+      if (!touch.moved) {
+        if (isRevealedNumber(touch.x, touch.y)) chordAt(touch.x, touch.y);
+        else touchClick('right', p.x, p.y);
+      }
     } else if (!touch.longFired) {
       btns &= ~1;
-      if (touch.moved) send(WM.LUP, p.x, p.y);
-      else send(WM.LUP, p.x, p.y);
+      send(WM.LUP, p.x, p.y);
+      if (!touch.moved && isRevealedNumber(touch.x, touch.y)) chordAt(touch.x, touch.y);
     }
     touch = null;
   }, { passive: false });
