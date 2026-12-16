@@ -1,0 +1,220 @@
+/* Minesweeper host UI: XP Luna menu bar, menus and dialogs around the
+   original winmine client area rendered by the WebAssembly port. */
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden;
+  background: #c0c0c0;
+  font-family: Tahoma, "Nimbus Sans", "Liberation Sans", Arial, sans-serif;
+  font-size: 11px;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#ms-root { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+#ms-menubar {
+  height: 19px;
+  flex: 0 0 19px;
+  background: #ece9d8;
+  display: flex;
+  align-items: stretch;
+  padding: 0 2px;
+}
+.ms-menu-title {
+  padding: 2px 6px 0 6px;
+  line-height: 16px;
+  cursor: default;
+  color: #000;
+}
+.ms-menu-title.hot, .ms-menu-title.open { background: #316ac5; color: #fff; }
+
+#ms-stage {
+  flex: 1 1 auto;
+  position: relative;
+  background: #c0c0c0;
+  overflow: hidden;
+  touch-action: none;
+}
+#ms-canvas {
+  position: absolute;
+  left: 0; top: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+  outline: none;
+}
+
+#ms-touchbar {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: linear-gradient(to bottom, #3f8cf2 0%, #1d5fd8 100%);
+  color: #fff;
+}
+body.touch #ms-touchbar { display: flex; }
+#ms-touchbar button {
+  font: inherit; font-size: 14px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 12px;
+  border-radius: 3px;
+  border: 1px solid #003c74;
+  background: linear-gradient(to bottom, #fff 0%, #ecebe5 86%, #d8d0c4 100%);
+  color: #000;
+  min-height: 34px;
+}
+#ms-touchbar button[aria-pressed="true"] {
+  background: linear-gradient(to bottom, #cfcfcf 0%, #e6e6e6 100%);
+  box-shadow: inset 1px 1px 2px rgba(0,0,0,0.4);
+}
+#ms-touchbar img { width: 16px; height: 16px; image-rendering: pixelated; }
+#ms-touchhint { font-size: 12px; opacity: 0.95; white-space: nowrap; overflow: hidden; }
+
+/* drop-down menus */
+.ms-menu {
+  position: absolute;
+  z-index: 50;
+  background: #fff;
+  border: 1px solid #aca899;
+  box-shadow: 2px 2px 3px rgba(0,0,0,0.25);
+  padding: 2px 0;
+  min-width: 150px;
+}
+.ms-menu-row {
+  display: flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 22px 0 26px;
+  position: relative;
+  white-space: nowrap;
+  cursor: default;
+}
+.ms-menu-row.hot { background: #316ac5; color: #fff; }
+.ms-menu-row .accel { margin-left: auto; padding-left: 28px; }
+.ms-menu-row .check {
+  position: absolute; left: 6px; top: 3px;
+  width: 14px; height: 13px;
+  display: none;
+}
+.ms-menu-row.checked .check { display: block; }
+.ms-menu-row.radio.checked .check-mark::before {
+  content: '';
+  position: absolute; left: 10px; top: 7px;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #000;
+}
+.ms-menu-row.hot .check-mark::before { background: #fff; }
+.ms-menu-sep { height: 1px; margin: 2px 2px 2px 26px; background: #d6d2c2; }
+
+/* dialogs */
+.ms-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: transparent;
+}
+.ms-dlg {
+  position: absolute;
+  z-index: 45;
+  background: #ece9d8;
+  border: 1px solid #0831d9;
+  border-radius: 8px 8px 0 0;
+  padding: 3px 3px 3px 3px;
+  box-shadow: 3px 3px 8px rgba(0,0,0,0.35);
+  font-size: 11px;
+  color: #000;
+}
+.ms-dlg-title {
+  height: 24px;
+  margin: -3px -3px 0 -3px;
+  padding: 0 3px 0 6px;
+  border-radius: 7px 7px 0 0;
+  display: flex;
+  align-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  text-shadow: 1px 1px 1px rgba(0,0,0,0.5);
+  background: linear-gradient(to bottom, #4aa2ff 0%, #156cea 20%, #0a52d6 55%, #1a74ee 88%, #3a98f8 100%);
+  cursor: default;
+  touch-action: none;
+}
+.ms-dlg-title span { flex: 1; white-space: nowrap; overflow: hidden; }
+.ms-dlg-close {
+  width: 20px; height: 20px;
+  border-radius: 3px;
+  border: 1px solid #fff;
+  background: linear-gradient(to bottom, #e98a72 0%, #d95338 50%, #d44a2e 100%);
+  color: #fff;
+  font: 700 12px Tahoma, Arial, sans-serif;
+  line-height: 17px;
+  text-align: center;
+  padding: 0;
+  box-shadow: 0 0 0 1px #7a2010;
+}
+.ms-dlg-close.small { width: 16px; height: 15px; font-size: 10px; line-height: 12px; }
+.ms-dlg-body { padding: 10px 10px 10px 10px; position: relative; }
+.ms-btn {
+  font: inherit;
+  min-width: 70px;
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 3px;
+  border: 1px solid #003c74;
+  background: linear-gradient(to bottom, #fff 0%, #ecebe5 86%, #d8d0c4 100%);
+  color: #000;
+  cursor: default;
+}
+.ms-btn.default { box-shadow: inset 0 0 0 1px #3c7fb1; border-color: #003c74; }
+.ms-btn:active { background: #e0ddd2; }
+.ms-btn:focus { outline: 1px dotted #000; outline-offset: -4px; }
+.ms-edit {
+  font: inherit;
+  height: 20px;
+  border: 1px solid #7f9db9;
+  padding: 1px 3px;
+  background: #fff;
+  box-sizing: border-box;
+  -webkit-user-select: text; user-select: text;
+}
+.ms-label-row { display: flex; align-items: center; margin-bottom: 6px; }
+.ms-label-row label { width: 46px; }
+.ms-label-row input { width: 40px; }
+
+/* best times dialog layout (dialog units -> px: x*1.5, y*1.625) */
+.ms-best { position: relative; width: 255px; height: 122px; }
+.ms-best .t { position: absolute; white-space: pre; }
+.ms-enter { position: relative; width: 150px; height: 163px; }
+.ms-enter .t { position: absolute; text-align: center; white-space: pre-line; }
+.ms-custom { position: relative; width: 195px; height: 138px; }
+.ms-custom .t { position: absolute; }
+
+/* help / about windows */
+.ms-help-win {
+  position: absolute;
+  z-index: 46;
+  background: #fff;
+  border: 1px solid #0831d9;
+  border-radius: 8px 8px 0 0;
+  padding: 0 3px 3px 3px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 3px 3px 8px rgba(0,0,0,0.35);
+}
+.ms-help-content {
+  flex: 1; overflow: auto;
+  padding: 8px 12px;
+  background: #fff;
+  -webkit-user-select: text; user-select: text;
+  font-family: "MS Sans Serif", Tahoma, Arial, sans-serif;
+  font-size: 12px;
+}
+.ms-help-content h3 { margin: 0 0 4px 0; font-size: 13px; }
+.ms-help-content a { color: #008000; cursor: pointer; text-decoration: underline; }
+.ms-help-content hr { border: none; border-top: 2px solid #ff0000; height: 0; margin: 2px 0 6px 0; }
+.ms-help-content img { image-rendering: pixelated; vertical-align: middle; }
+.ms-about-body { display: flex; gap: 12px; padding: 14px; align-items: flex-start; }
+.ms-about-body img { width: 32px; height: 32px; }
+
+/* While popped out, the iframe is larger than the game window; keep the extra area transparent. */
+html.ms-popout, body.ms-popout { background: transparent; }

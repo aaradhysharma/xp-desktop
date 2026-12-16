@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Minesweeper</title>
+  <link rel="stylesheet" href="minesweeper.css">
+</head>
+<body>
+  <div id="ms-root">
+    <div id="ms-menubar" role="menubar">
+      <div class="ms-menu-title" data-menu="game" role="menuitem"><u>G</u>ame</div>
+      <div class="ms-menu-title" data-menu="help" role="menuitem"><u>H</u>elp</div>
+    </div>
+    <div id="ms-stage">
+      <canvas id="ms-canvas" width="168" height="211"></canvas>
+    </div>
+    <div id="ms-touchbar">
+      <button id="ms-flagmode" type="button" aria-pressed="false"><img src="marked.png" alt=""> Flag</button>
+      <button id="ms-touchnew" type="button">New Game</button>
+      <span id="ms-touchhint">Tap to reveal &middot; hold to flag</span>
+    </div>
+  </div>
+  <div id="ms-popups"></div>
+  <div id="ms-menu-layer"></div>
+  <script src="winmine.js"></script>
+  <script src="minesweeper.js"></script>
+</body>
+</html>

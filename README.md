@@ -57,3 +57,22 @@ The desktop wallpaper is the original Windows XP "Bliss" image (`site/assets/Bli
   (rebuild with `scripts/build-pinball.sh`). No game code, art, physics or sound was reimplemented.
 - The XP desktop shell (HTML/CSS/JS) was written for this project; the pinball runs unmodified
   inside an iframe, with only the port's own HTML title bar hidden so the XP window chrome is used.
+
+## Minesweeper provenance (port, not a rewrite)
+
+- Game source: the original **Windows XP SP1 Minesweeper (winmine)** C sources
+  (`winmine.c`, `rtns.c`, `grafix.c`, `pref.c`, `util.c`, `sound.c` and headers), taken from
+  https://github.com/AapplemadeanAccount/minesweeper-platformer, which publishes the XP SP1
+  Entertainment Pack `winmine` tree. That repository adds a "platformer miner" mode; those
+  additions were removed so the vendored copy in `vendor/winmine-xp/` is the unmodified
+  original game code (only CRLF/EOF bytes are normalised at build time).
+- Original assets: `vendor/winmine-xp/bmp/` holds the original `blocks`, `led` and `button`
+  bitmaps (colour and B/W), the `winmine.ico` icon and the `tick`, `win` and `explode` WAV
+  sounds. The board, counters and smiley are drawn by the original `grafix.c` from these bitmaps.
+- `minesweeper-port/shim/` is a small Win32 emulation layer (window, GDI blits, timers,
+  registry mapped to localStorage, dialogs, menus, sound) so the original code compiles with
+  Emscripten to WebAssembly. Rebuild with `scripts/build-minesweeper.sh`.
+- `site/minesweeper/minesweeper.js` is the browser host: it shows the canvas, forwards mouse
+  and keyboard input as Win32 messages, and renders the XP-style menu bar, drop-down menus and
+  dialogs (Custom Field, Fastest Mine Sweepers, About) from the original dialog templates.
+  Touch adds tap-to-reveal, long-press-to-flag, a Flag mode button and two-finger tap for chording.

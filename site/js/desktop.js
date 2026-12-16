@@ -76,7 +76,7 @@
       <circle cx="29" cy="10" r="1.3" fill="#8aff8a"/>
       <path d="M14 8c3-1 9-1 12 0" stroke="#5a7ad0" stroke-width="1" fill="none"/>
     </svg>`,
-    minesweeper: `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+    minesweeper_svg_unused: `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
       <defs><radialGradient id="ms1" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#888"/><stop offset="100%" stop-color="#222"/></radialGradient></defs>
       <rect x="3" y="3" width="26" height="26" rx="2" fill="#c0c0c0" stroke="#808080" stroke-width="1"/>
       <circle cx="16" cy="16" r="7" fill="url(#ms1)"/>
@@ -124,13 +124,19 @@
   };
 
   function icon(name, size) {
+    if (name === 'minesweeper') {
+      const px = (size && size >= 32) ? 32 : (size && size <= 16 ? 16 : 32);
+      return `<img src="minesweeper/winmine_16.png" width="16" height="16" alt="" draggable="false" style="image-rendering:pixelated;display:block">`;
+    }
     // return SVG string (optionally we could scale, but viewBox handles it)
     return ICONS[name] || ICONS.folder;
   }
 
   function placeIcon(targetId, name) {
     const el = document.getElementById(targetId);
-    if (el) el.innerHTML = icon(name);
+    if (el) el.innerHTML = (name === 'minesweeper' && targetId === 'icon-minesweeper')
+      ? '<img src="minesweeper/winmine_48.png" width="48" height="48" alt="" draggable="false" style="image-rendering:pixelated;display:block">'
+      : icon(name);
   }
 
   // ---------- State ----------
@@ -319,10 +325,11 @@
     // Titlebar actions
     const titlebar = el.querySelector('.win-titlebar');
     el.querySelector('.win-btn-min').addEventListener('click', (e) => { e.stopPropagation(); minimizeWindow(id); });
-    el.querySelector('.win-btn-max').addEventListener('click', (e) => { e.stopPropagation(); toggleMaximize(id); });
+    el.querySelector('.win-btn-max').addEventListener('click', (e) => { e.stopPropagation(); if (w.noMaximize) return; toggleMaximize(id); });
     el.querySelector('.win-btn-close').addEventListener('click', (e) => { e.stopPropagation(); closeWindow(id); });
     titlebar.addEventListener('dblclick', (e) => {
       if (e.target.closest('.win-controls')) return;
+      if (w.noMaximize && !(w.isMinesweeper && isTouchLayout())) return;
       toggleMaximize(id);
     });
 
@@ -365,6 +372,10 @@
     if (!w || !el) return;
     w.minimized = true;
     el.classList.add('minimized');
+    if (w.isMinesweeper) {
+      const f = document.getElementById('minesweeper-iframe-' + id);
+      try { f && f.contentWindow.postMessage({ type: 'winmine-syscommand', sc: 0xF020 }, '*'); } catch (e) {}
+    }
     const taskBtn = document.getElementById('task-' + id);
     if (taskBtn) taskBtn.classList.remove('active');
     if (state.activeWindowId === id) focusTopWindow();
@@ -376,6 +387,10 @@
     if (!w || !el) return;
     w.minimized = false;
     el.classList.remove('minimized');
+    if (w.isMinesweeper) {
+      const f = document.getElementById('minesweeper-iframe-' + id);
+      try { f && f.contentWindow.postMessage({ type: 'winmine-syscommand', sc: 0xF120 }, '*'); } catch (e) {}
+    }
     bringToFront(id);
   }
 
@@ -713,31 +728,114 @@
   }
 
   function openMinesweeper() {
-    // Placeholder dialog as allowed by spec
-    const { content, id } = createWindow({
+    // Windows XP Minesweeper: the original winmine sources compiled to WebAssembly,
+    // running in an iframe inside a fixed-size XP window (original has no resize/maximize).
+    if (state.minesweeperWindowId) {
+      const existing = getWindow(state.minesweeperWindowId);
+      if (existing) {
+        if (existing.minimized) restoreWindow(existing.id);
+        else bringToFront(existing.id);
+        return;
+      }
+      state.minesweeperWindowId = null;
+    }
+    const win = createWindow({
       title: 'Minesweeper',
       icon: 'minesweeper',
-      width: 360,
-      height: 180,
-      x: 220,
-      y: 160,
-      resizable: false
+      width: 186,
+      height: 272,
+      x: 200,
+      y: 60,
+      resizable: false,
+      noMargin: true
     });
-    content.innerHTML = `
-      <div class="xp-dialog">
-        <div class="xp-dialog-row">
-          <div class="xp-dialog-icon">${icon('info')}</div>
-          <div class="xp-dialog-text">Minesweeper is coming soon.</div>
-        </div>
-        <div class="xp-dialog-actions">
-          <button class="xp-btn default" id="ms-ok-${id}">OK</button>
-        </div>
-      </div>`;
-    const ok = content.querySelector('#ms-ok-' + id);
-    if (ok) {
-      ok.addEventListener('click', () => closeWindow(id));
-      setTimeout(() => ok.focus(), 0);
+    state.minesweeperWindowId = win.id;
+    const w = getWindow(win.id);
+    w.isMinesweeper = true;
+    w.noMaximize = true;
+    // Original XP Minesweeper has minimize and close only.
+    const maxBtn = win.el.querySelector('.win-btn-max');
+    if (maxBtn) { maxBtn.disabled = true; maxBtn.classList.add('win-btn-disabled'); maxBtn.title = ''; }
+    win.el.classList.add('minesweeper-window');
+
+    const iframe = document.createElement('iframe');
+    iframe.src = 'minesweeper/index.html';
+    iframe.title = 'Minesweeper';
+    iframe.id = 'minesweeper-iframe-' + win.id;
+    iframe.className = 'minesweeper-iframe';
+    iframe.setAttribute('scrolling', 'no');
+    win.content.appendChild(iframe);
+
+    const touch = isTouchLayout();
+    const applySize = (cw, ch, menu, touchPage) => {
+      w.msClient = { cw, ch, menu };
+      if (touch || touchPage) {
+        if (!w.maximized) toggleMaximize(win.id);
+        return;
+      }
+      if (w.maximized) return;
+      setWindowContentSize(win.id, cw, ch + (menu ? 19 : 0));
+      const bounds = desktop.getBoundingClientRect();
+      if (w.x + w.width > bounds.width) { w.x = Math.max(0, bounds.width - w.width); win.el.style.left = w.x + 'px'; }
+      if (w.y + w.height > bounds.height) { w.y = Math.max(0, bounds.height - w.height); win.el.style.top = w.y + 'px'; }
+    };
+    w.msApplySize = applySize;
+    applySize(168, 211, true, false);
+
+    const post = (msg) => { try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {} };
+    const origMin = null;
+    w.onResize = () => post({ type: 'winmine-relayout' });
+    w.onClose = () => { if (state.minesweeperWindowId === win.id) state.minesweeperWindowId = null; };
+
+    iframe.addEventListener('load', () => {
+      try {
+        const idoc = iframe.contentDocument;
+        if (idoc) idoc.addEventListener('mousedown', () => bringToFront(win.id), true);
+        if (idoc) idoc.addEventListener('touchstart', () => bringToFront(win.id), true);
+      } catch (e) {}
+      try { iframe.contentWindow.focus(); } catch (e) {}
+    });
+    w.onFocus = () => { try { iframe.contentWindow.focus(); } catch (e) {} };
+  }
+
+  // Messages from the Minesweeper iframe
+  window.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (!d || typeof d.type !== 'string' || d.type.indexOf('winmine-') !== 0) return;
+    const w = state.windows.find(x => {
+      if (!x.isMinesweeper) return false;
+      const f = document.getElementById('minesweeper-iframe-' + x.id);
+      return f && f.contentWindow === e.source;
+    });
+    if (!w) return;
+    if (d.type === 'winmine-size' && w.msApplySize) w.msApplySize(d.w, d.h, d.menu, d.touch);
+    if (d.type === 'winmine-exit') closeWindow(w.id);
+    if (d.type === 'winmine-popup') setMinesweeperPopout(w, !!d.open);
+  });
+
+  // While a Minesweeper menu or dialog is open, let it extend past the game window
+  // like the real Windows popups: enlarge the iframe around the window.
+  function setMinesweeperPopout(w, open) {
+    const el = getWindowEl(w.id);
+    const f = document.getElementById('minesweeper-iframe-' + w.id);
+    if (!el || !f) return;
+    const reply = (msg) => { try { f.contentWindow.postMessage(msg, '*'); } catch (e) {} };
+    if (!open || w.maximized || isTouchLayout()) {
+      el.classList.remove('ms-popout');
+      f.classList.remove('ms-popout');
+      f.style.left = f.style.top = f.style.width = f.style.height = '';
+      reply({ type: 'winmine-popoffset', l: 0, t: 0, w: 0, h: 0 });
+      return;
     }
+    const PAD = 240;
+    const cw = f.clientWidth, ch = f.clientHeight;
+    el.classList.add('ms-popout');
+    f.classList.add('ms-popout');
+    f.style.left = -PAD + 'px';
+    f.style.top = -PAD + 'px';
+    f.style.width = (cw + 2 * PAD) + 'px';
+    f.style.height = (ch + 2 * PAD) + 'px';
+    reply({ type: 'winmine-popoffset', l: PAD, t: PAD, w: cw, h: ch });
   }
 
   function showSystemDialog(title, message, action) {
@@ -1190,6 +1288,7 @@
       case 'recyclebin': openRecycleBin(); break;
       case 'ie': openIE(); break;
       case 'pinball': openPinball(); break;
+      case 'minesweeper': openMinesweeper(); break;
       default: break;
     }
   }
@@ -1327,6 +1426,7 @@
     placeIcon('icon-recyclebin', 'recyclebin');
     placeIcon('icon-ie', 'ie');
     placeIcon('icon-pinball', 'pinball');
+    placeIcon('icon-minesweeper', 'minesweeper');
 
     // start menu icons
     placeIcon('sm-ie', 'ie');
@@ -1364,8 +1464,22 @@
   }
 
   // ---------- Handle window resize ----------
+  function refitMinesweeperWindows() {
+    state.windows.forEach(w => {
+      if (!w.isMinesweeper || !w.msClient) return;
+      const touch = isTouchLayout();
+      if (touch && !w.maximized && !w.minimized) toggleMaximize(w.id);
+      if (!touch && w.maximized) toggleMaximize(w.id);
+      if (!touch && !w.maximized) w.msApplySize(w.msClient.cw, w.msClient.ch, w.msClient.menu, false);
+      const f = document.getElementById('minesweeper-iframe-' + w.id);
+      try { f && f.contentWindow.postMessage({ type: 'winmine-relayout' }, '*'); } catch (e) {}
+    });
+  }
+
   function setupGlobalResize() {
     const onViewportChange = () => {
+      refitMinesweeperWindows();
+      setTimeout(refitMinesweeperWindows, 350);
       if (!state.pinballWindowId) return;
       applyTouchLayout(state.pinballWindowId);
       applyPinballScale(state.pinballWindowId);
