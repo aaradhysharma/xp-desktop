@@ -6,7 +6,7 @@ A static, dependency-free Windows XP Luna-style desktop demo that hosts the real
 
 - `site/` — deployable static site root
   - `index.html`, `css/xp.css`, `js/desktop.js` — XP desktop UI (boot screen, icons, draggable/resizable windows, taskbar, Start menu)
-  - `assets/bliss.svg` — original Bliss-style wallpaper recreation (SVG, not the Microsoft photograph)
+  - `assets/Bliss.bmp` — original Windows XP Bliss wallpaper (800x600 bitmap), stretched to fill the desktop (XP "Stretch" mode)
   - `pinball/` — prebuilt Emscripten build of SpaceCadetPinball (game binary/data; not modified)
   - `licenses/` — upstream license copies and project notice
 - `vendor/` — upstream source/license references kept with the workspace (not required for deployment)
@@ -39,7 +39,7 @@ Deploy the `site/` directory as a static site (e.g. Vercel project root / output
 
 The game data files packaged with the build (e.g. `SpaceCadetPinball.data`) originate from the original "3D Pinball for Windows - Space Cadet" game and are not covered by the MIT source license. See `site/licenses/NOTICE.txt` and the license files in `site/licenses/`.
 
-The Bliss-style wallpaper (`site/assets/bliss.svg`) is an original SVG recreation made for this demo and is **not** the Microsoft copyrighted "Bliss" photograph.
+The desktop wallpaper is the original Windows XP "Bliss" image (`site/assets/Bliss.bmp`, 800x600), used as a stretched desktop background (XP "Stretch" mode). "Bliss" is a copyrighted photograph by Charles O'Rear, widely known as the Windows XP default wallpaper; it remains the property of its respective rights holders.
 
 ## Pinball provenance (port, not a rewrite)
 

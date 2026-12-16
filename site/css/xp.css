@@ -168,8 +168,9 @@ button:focus-visible, .desktop-icon:focus-visible {
 .desktop {
   position: fixed;
   inset: 0 0 var(--taskbar-h) 0;
-  background: url('../assets/bliss.svg') center center / cover no-repeat #3a6ea5;
+  background: url('../assets/Bliss.bmp') center center / 100% 100% no-repeat #3a6ea5;
   overflow: hidden;
+  overflow: clip; /* not a scroll container: focusing the game iframe must not shift the desktop */
 }
 .desktop-icons {
   position: absolute;
@@ -839,4 +840,119 @@ button:focus-visible, .desktop-icon:focus-visible {
 @media (max-width: 700px) {
   .start-menu { width: 320px; }
   .ap-submenu { width: 240px; }
+}
+
+/* ===== Pinball touch controls (phones / coarse pointers) ===== */
+.pinball-shell {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: #000;
+}
+.pinball-shell .pinball-host {
+  position: absolute;
+  inset: 0;
+}
+.pinball-pad { display: none; }
+
+.xp-window.pinball-touch-mode .pinball-shell {
+  display: flex;
+  background: #0b2f8a;
+  background: linear-gradient(to bottom, #1b5fd0 0%, #0b3fb0 100%);
+}
+.xp-window.pinball-touch-mode .pinball-shell .pinball-host {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.xp-window.pinball-touch-mode .pinball-pad {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 6px;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Portrait: controls in a strip under the table */
+@media (orientation: portrait) {
+  .xp-window.pinball-touch-mode .pinball-shell {
+    display: grid;
+    grid-template-columns: 36% 64%;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .xp-window.pinball-touch-mode .pinball-shell .pinball-host { grid-column: 1 / 3; grid-row: 1; width: auto; height: auto; }
+  .xp-window.pinball-touch-mode .pinball-pad { height: 156px; min-height: 0; }
+  .xp-window.pinball-touch-mode .pinball-pad-left { grid-column: 1; grid-row: 2; flex-direction: column-reverse; }
+  .xp-window.pinball-touch-mode .pinball-pad-right {
+    grid-column: 2; grid-row: 2;
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: minmax(0, 1fr) 34px;
+  }
+  .xp-window.pinball-touch-mode .pinball-pad-right .pb-plunger { grid-column: 1; grid-row: 1; }
+  .xp-window.pinball-touch-mode .pinball-pad-right .pb-flip-right { grid-column: 2; grid-row: 1; }
+  .xp-window.pinball-touch-mode .pinball-pad-right .pb-row { grid-column: 1 / 3; grid-row: 2; }
+  .xp-window.pinball-touch-mode .pinball-pad-right .pb-small[data-pb=rnbump] { display: none; }
+}
+/* Landscape: pads on the left and right of the table */
+@media (orientation: landscape) {
+  .xp-window.pinball-touch-mode .pinball-shell { flex-direction: row; }
+  .xp-window.pinball-touch-mode .pinball-pad { width: 118px; flex-direction: column; }
+  .xp-window.pinball-touch-mode .pinball-pad-left { justify-content: flex-end; }
+  .xp-window.pinball-touch-mode .pinball-pad-right { justify-content: flex-end; }
+}
+.pb-btn {
+  font-family: Tahoma, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  color: #fff;
+  line-height: 1.15;
+  border: 1px solid #003c74;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #6aa6ff 0%, #2f73e6 45%, #1d55c8 55%, #3a7bea 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 1px 2px rgba(0,0,0,0.45);
+  text-shadow: 0 1px 1px rgba(0,0,0,0.5);
+  padding: 4px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.pb-btn small { font-weight: normal; font-size: 10px; }
+.pb-btn.pb-pressed, .pb-btn:active {
+  background: linear-gradient(to bottom, #1a4bb0 0%, #2a63cf 50%, #3f7be0 100%);
+  box-shadow: inset 0 2px 3px rgba(0,0,0,0.45);
+  transform: translateY(1px);
+}
+.pb-flip { flex: 3 1 0; font-size: 15px; }
+.pb-plunger {
+  flex: 2 1 0;
+  color: #1d1d1d;
+  text-shadow: none;
+  border-color: #6b5a00;
+  background: linear-gradient(to bottom, #fff3a8 0%, #f7cf3a 45%, #e0ad12 55%, #f5cf45 100%);
+}
+.pb-plunger.pb-pressed, .pb-plunger:active {
+  background: linear-gradient(to bottom, #c9970a 0%, #e6b81c 60%, #f3cf4a 100%);
+}
+.pb-small { flex: 1 1 0; font-size: 11px; min-height: 26px; }
+.pb-row { display: flex; gap: 6px; flex: 1 1 0; min-height: 26px; }
+.xp-window.pinball-touch-mode .win-titlebar { }
+
+/* Short screens (phone landscape): let desktop icons flow into more columns so every icon stays reachable */
+@media (max-height: 520px) {
+  .desktop-icons {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    width: auto;
+    right: 10px;
+    bottom: 6px;
+    gap: 6px 10px;
+  }
 }

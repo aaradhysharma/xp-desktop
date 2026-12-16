@@ -822,7 +822,8 @@
     iframe.setAttribute('allow', 'autoplay; fullscreen');
     iframe.tabIndex = 0;
     host.appendChild(iframe);
-    win.content.appendChild(host);
+    const shell = buildPinballShell(win.id, host, iframe);
+    win.content.appendChild(shell);
 
     // Size window to exactly fit 600x440 content
     // Use requestAnimationFrame to let layout settle
@@ -832,6 +833,7 @@
       const bounds = desktop.getBoundingClientRect();
       if (w.x + w.width > bounds.width) { w.x = Math.max(0, bounds.width - w.width); win.el.style.left = w.x + 'px'; }
       if (w.y + w.height > bounds.height) { w.y = Math.max(0, bounds.height - w.height); win.el.style.top = w.y + 'px'; }
+      applyTouchLayout(win.id);
       applyPinballScale(win.id);
     });
 
@@ -873,6 +875,133 @@
       iframe.remove();
       if (state.pinballWindowId === win.id) state.pinballWindowId = null;
     };
+  }
+
+
+  // ---------- Touch controls (phones / coarse pointers) ----------
+  // Sends the same keyboard inputs the original game reads (winmain.cpp / options.cpp):
+  // left flipper Z, right flipper /, plunger Space (held = pull, release = launch), F2 new game, F3 pause.
+  const PINBALL_KEYS = {
+    left:    { key: 'z',     code: 'KeyZ',   keyCode: 90 },
+    right:   { key: '/',     code: 'Slash',  keyCode: 191 },
+    plunger: { key: ' ',     code: 'Space',  keyCode: 32 },
+    newgame: { key: 'F2',    code: 'F2',     keyCode: 113 },
+    pause:   { key: 'F3',    code: 'F3',     keyCode: 114 },
+    lnbump:  { key: 'x',     code: 'KeyX',   keyCode: 88 },
+    rnbump:  { key: '.',     code: 'Period', keyCode: 190 },
+    bump:    { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 }
+  };
+
+  function isTouchLayout() {
+    try {
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    } catch (e) {}
+    const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+    return touch && Math.min(window.innerWidth, window.innerHeight) <= 820;
+  }
+
+  function sendPinballKey(iframe, type, k) {
+    try {
+      const win = iframe.contentWindow;
+      const doc = iframe.contentDocument || win.document;
+      const KE = win.KeyboardEvent || KeyboardEvent;
+      const e = new KE(type, { key: k.key, code: k.code, bubbles: true, cancelable: true });
+      // keyCode/which are not settable through the constructor in all browsers; SDL reads them.
+      try { Object.defineProperty(e, 'keyCode', { get: () => k.keyCode }); } catch (err) {}
+      try { Object.defineProperty(e, 'which', { get: () => k.keyCode }); } catch (err) {}
+      // SDL registers its keyboard handler on the canvas; events bubble up from there.
+      const target = doc.getElementById('canvas') || doc.body;
+      target.dispatchEvent(e);
+    } catch (err) {}
+  }
+
+  function buildPinballShell(id, host, iframe) {
+    const shell = document.createElement('div');
+    shell.className = 'pinball-shell';
+    shell.id = 'pinball-shell-' + id;
+
+    const mkBtn = (action, label, cls, title) =>
+      `<button type="button" class="pb-btn ${cls}" data-pb="${action}" title="${title}" aria-label="${title}">${label}</button>`;
+
+    const left = document.createElement('div');
+    left.className = 'pinball-pad pinball-pad-left';
+    left.innerHTML =
+      mkBtn('lnbump', 'Nudge', 'pb-small', 'Nudge left (X)') +
+      mkBtn('left', '&#9664; Left<br>Flipper', 'pb-flip pb-flip-left', 'Left flipper (Z)');
+
+    const right = document.createElement('div');
+    right.className = 'pinball-pad pinball-pad-right';
+    right.innerHTML =
+      mkBtn('right', 'Right<br>Flipper &#9654;', 'pb-flip pb-flip-right', 'Right flipper (/)') +
+      mkBtn('plunger', 'Plunger<br><small>hold &amp; release</small>', 'pb-plunger', 'Plunger (Space): hold to pull, release to launch') +
+      `<div class="pb-row">` +
+      mkBtn('newgame', 'New Game', 'pb-small', 'New game (F2)') +
+      mkBtn('pause', 'Pause', 'pb-small', 'Pause (F3)') +
+      `</div>` +
+      mkBtn('rnbump', 'Nudge', 'pb-small', 'Nudge right (.)');
+
+    shell.appendChild(left);
+    shell.appendChild(host);
+    shell.appendChild(right);
+
+    const held = new Map(); // pointerId -> {action, btn}
+    const activeCount = {};
+    const down = (action) => {
+      activeCount[action] = (activeCount[action] || 0) + 1;
+      if (activeCount[action] === 1) sendPinballKey(iframe, 'keydown', PINBALL_KEYS[action]);
+    };
+    const up = (action) => {
+      if (!activeCount[action]) return;
+      activeCount[action]--;
+      if (activeCount[action] === 0) sendPinballKey(iframe, 'keyup', PINBALL_KEYS[action]);
+    };
+
+    shell.querySelectorAll('.pb-btn').forEach(btn => {
+      const action = btn.dataset.pb;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+        held.set(e.pointerId, { action, btn });
+        btn.classList.add('pb-pressed');
+        down(action);
+      });
+      const release = (e) => {
+        const h = held.get(e.pointerId);
+        if (!h) return;
+        held.delete(e.pointerId);
+        h.btn.classList.remove('pb-pressed');
+        up(h.action);
+        e.preventDefault();
+      };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      // Keyboard activation (accessibility) for tap-style buttons
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); sendPinballKey(iframe, 'keydown', PINBALL_KEYS[action]); }
+      });
+      btn.addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); sendPinballKey(iframe, 'keyup', PINBALL_KEYS[action]); }
+      });
+    });
+    // Swallow compatibility mouse events so the desktop's click handlers don't steal focus oddly
+    shell.querySelectorAll('.pinball-pad').forEach(pad => {
+      pad.addEventListener('mousedown', (e) => e.preventDefault());
+    });
+    return shell;
+  }
+
+  function applyTouchLayout(id) {
+    const w = getWindow(id);
+    const el = getWindowEl(id);
+    if (!w || !el || !w.isPinball) return;
+    const touch = isTouchLayout();
+    el.classList.toggle('pinball-touch-mode', touch);
+    if (touch && !w.maximized && !w.minimized) {
+      toggleMaximize(id);
+    }
   }
 
   function injectPinballStyles(iframe) {
@@ -925,6 +1054,7 @@
     if (!id) return;
     const iframe = document.getElementById('pinball-iframe-' + id);
     if (!iframe) return;
+    if (desktop.scrollTop || desktop.scrollLeft) { desktop.scrollTop = 0; desktop.scrollLeft = 0; }
     try {
       iframe.focus();
       if (iframe.contentWindow) {
@@ -1235,6 +1365,15 @@
 
   // ---------- Handle window resize ----------
   function setupGlobalResize() {
+    const onViewportChange = () => {
+      if (!state.pinballWindowId) return;
+      applyTouchLayout(state.pinballWindowId);
+      applyPinballScale(state.pinballWindowId);
+      // Mobile browsers report the new size slightly late after rotation / URL bar changes
+      setTimeout(() => { if (state.pinballWindowId) { applyTouchLayout(state.pinballWindowId); applyPinballScale(state.pinballWindowId); } }, 350);
+    };
+    window.addEventListener('orientationchange', onViewportChange);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
     window.addEventListener('resize', () => {
       // Keep maximized windows fitted
       const bounds = desktop.getBoundingClientRect();
