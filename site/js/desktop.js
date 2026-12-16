@@ -427,7 +427,13 @@
     const el = getWindowEl(id);
     if (!w || !el) return;
     if (w.onClose) w.onClose();
-    el.remove();
+    if (w.isMinesweeper) {
+      // Keep the (hidden) iframe alive briefly so the game can process SC_CLOSE and save.
+      el.style.display = 'none';
+      setTimeout(() => el.remove(), 400);
+    } else {
+      el.remove();
+    }
     const taskBtn = document.getElementById('task-' + id);
     if (taskBtn) taskBtn.remove();
     state.windows = state.windows.filter(x => x.id !== id);
@@ -785,7 +791,12 @@
     const post = (msg) => { try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {} };
     const origMin = null;
     w.onResize = () => post({ type: 'winmine-relayout' });
-    w.onClose = () => { if (state.minesweeperWindowId === win.id) state.minesweeperWindowId = null; };
+    w.onClose = () => {
+      if (state.minesweeperWindowId === win.id) state.minesweeperWindowId = null;
+      // Tell the game it is closing (SC_CLOSE) so the original code saves its
+      // preferences and best times, as it does when the real window is closed.
+      post({ type: 'winmine-close' });
+    };
 
     iframe.addEventListener('load', () => {
       try {

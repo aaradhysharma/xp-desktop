@@ -23,7 +23,7 @@ emcc -O2 -c ../shim/resources.c -o resources.o
 emcc -O2 winmine.o grafix.o rtns.o pref.o util.o sound.o shim.o resources.o \
   -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -sMODULARIZE=1 -sEXPORT_NAME=WinMineModule \
   -sEXPORTED_FUNCTIONS=_ms_start,_ms_post,_ms_command,_ms_key,_ms_menu_loop,_ms_syscommand,_ms_dlg_command \
-  -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web \
+  -sEXPORTED_RUNTIME_METHODS=HEAPU8,stringToUTF8 -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web \
   -o winmine.js
 cp winmine.js winmine.wasm "$ROOT/site/minesweeper/"
 ls -la "$ROOT/site/minesweeper/winmine.js" "$ROOT/site/minesweeper/winmine.wasm"

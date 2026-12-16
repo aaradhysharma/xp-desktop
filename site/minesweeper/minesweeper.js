@@ -676,6 +676,10 @@
   function file_is_help_on_help(cmd) { return false; }
 
   // parent messages (minimize/restore -> pause like SC_MINIMIZE/SC_RESTORE)
+  // Page reload / navigation: close the game so it saves preferences and best times.
+  window.addEventListener('beforeunload', function () { if (M) M._ms_syscommand(0xF060); });
+  window.addEventListener('pagehide', function () { if (M) M._ms_syscommand(0xF060); });
+
   window.addEventListener('message', function (e) {
     var d = e.data || {};
     if (!M) return;

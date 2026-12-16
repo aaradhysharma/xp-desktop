@@ -374,7 +374,13 @@ int TranslateAccelerator(HWND h, HACCEL a, LPMSG m) {
 }
 LRESULT DefWindowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
   if (m == WM_SYSCOMMAND && (w & 0xFFF0) == SC_CLOSE) { SendMessage(h, WM_CLOSE, 0, 0); return 0; }
-  if (m == WM_CLOSE) { js_exit(); return 0; }
+  if (m == WM_CLOSE) {
+    /* Windows DefWindowProc destroys the window on WM_CLOSE -> WM_DESTROY -> quit,
+       so the original code saves its preferences/best times on exit. */
+    if (g_wndProc) g_wndProc(h, WM_DESTROY, 0, 0);
+    js_exit();
+    return 0;
+  }
   return 0;
 }
 LRESULT SendMessage(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -458,6 +464,15 @@ INT_PTR DialogBox(HINSTANCE inst, LPCTSTR name, HWND parent, WNDPROC proc) {
   while (!d->ended) {
     check_timer();
     if (qfind(NULL, 0, 0, 1, &msg)) {
+      /* The window is being closed while this modal dialog is open: dismiss the
+         dialog (as Windows does when the owner is destroyed) and hand the close
+         back to the main window so the original code saves its preferences. */
+      if (msg.message == WM_SYSCOMMAND && (msg.wParam & 0xFFF0) == SC_CLOSE && msg.hwnd == g_hwndMain) {
+        d->ended = 1; d->result = 2;
+        js_dialog_close(id);
+        qpush(g_hwndMain, WM_SYSCOMMAND, SC_CLOSE, 0);
+        break;
+      }
       /* route to dialog proc if addressed to dialog or its controls */
       Dlg *target = d;
       msg.hwnd = d;
